@@ -3,7 +3,7 @@
 > Crea mazos y tarjetas de Anki conversando con un bot de Telegram.
 
 ![Estado del proyecto](https://img.shields.io/badge/estado-en%20dise%C3%B1o-yellow)
-![n8n](https://img.shields.io/badge/n8n-Automatizaci%C3%B3n-EA4B71?logo=n8n&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-Bot-26A5E4?logo=telegram&logoColor=white)
 ![Anki](https://img.shields.io/badge/Anki-AnkiConnect-0288D1?logo=anki&logoColor=white)
 ![Render](https://img.shields.io/badge/Render-Despliegue-000000?logo=render&logoColor=white)
@@ -14,19 +14,23 @@
 - [Características](#características)
 - [Arquitectura](#arquitectura)
 - [Tecnologías](#tecnologías)
+- [Estructura del proyecto](#estructura-del-proyecto)
 - [Comandos](#comandos)
 - [Flujo conversacional](#flujo-conversacional)
 - [Memoria y almacenamiento](#memoria-y-almacenamiento)
-- [Despliegue](#despliegue)
+- [Configuración](#configuración)
+- [Ejecución y despliegue](#ejecución-y-despliegue)
+- [Pruebas](#pruebas)
 - [Seguridad](#seguridad)
 - [Limitaciones](#limitaciones)
+- [Plan de trabajo](#plan-de-trabajo)
 - [Pendientes por definir](#pendientes-por-definir)
 
 ## Resumen
 
-**Bot-Anki** es un bot agéntico de Telegram que agiliza la creación de tarjetas de Anki para el estudio cotidiano o intensivo (trabajo, universidad, etc.). El usuario envía sus preguntas como quiera, el bot propone la estructura de las tarjetas y solo las guarda cuando se confirman.
+**Bot-Anki** es un bot agéntico de Telegram, escrito en Python, que agiliza la creación de tarjetas de Anki para el estudio cotidiano o intensivo (trabajo, universidad, etc.). El usuario envía sus preguntas como quiera, el bot propone la estructura de las tarjetas y solo las guarda cuando se confirman.
 
-> El proyecto está en fase de diseño: todavía no hay flujos implementados.
+> El proyecto está en fase de diseño: todavía no hay código implementado.
 
 ## Características
 
@@ -43,30 +47,66 @@ Funcionalidades planeadas:
 ```mermaid
 flowchart LR
     U[Usuario] <--> T[Telegram]
-    T <--> N["n8n (Render)"]
-    N <--> DB[(Base de datos local de n8n)]
-    N <--> A[AnkiConnect]
-    A <--> K[Anki]
+    T <--> H[Handlers y conversaciones]
+    subgraph Bot [Aplicación Python]
+        H <--> S[Servicios]
+        S <--> IA[Cliente de IA]
+        S <--> AC[Cliente de AnkiConnect]
+        H <--> DB[(SQLite)]
+    end
+    AC <--> K[Anki + AnkiConnect]
 ```
 
-| Componente | Función |
+La aplicación se divide en capas para poder cambiar una sin afectar a las demás:
+
+| Capa | Responsabilidad |
 |---|---|
-| Telegram | Interfaz de conversación con el usuario |
-| n8n | Orquesta el flujo y la lógica del agente |
-| Base de datos local de n8n | Guarda una parte de la conversación |
-| AnkiConnect | API para consultar y modificar mazos y tarjetas |
-| Anki | Almacena los mazos y las tarjetas |
+| Handlers | Recibir los mensajes de Telegram y controlar el estado de cada conversación |
+| Servicios | Lógica de mazos y tarjetas: validar, previsualizar, modificar y confirmar |
+| Clientes | Comunicación con AnkiConnect y con el modelo de IA |
+| Almacenamiento | Guardar en SQLite la parte necesaria de la conversación |
 
 ## Tecnologías
 
 | Categoría | Tecnología |
 |---|---|
-| Automatización | n8n |
-| Mensajería | Telegram Bot API |
-| Integración con Anki | AnkiConnect |
-| Persistencia | Base de datos local de n8n (SQLite) |
+| Lenguaje | Python 3.11+ |
+| Bot de Telegram | `python-telegram-bot` |
+| Peticiones HTTP (AnkiConnect) | `httpx` |
+| Persistencia | SQLite (`sqlite3`, incluido en Python) |
+| Configuración | `python-dotenv` |
+| Pruebas | `pytest` |
 | Despliegue | Render |
 | Modelo de IA | Por definir |
+
+## Estructura del proyecto
+
+Estructura propuesta:
+
+```text
+Bot-anki/
+├── src/
+│   └── bot_anki/
+│       ├── __main__.py        # Punto de entrada
+│       ├── config.py          # Variables de entorno
+│       ├── handlers/
+│       │   ├── general.py     # Saludo, /help y /cancelar
+│       │   ├── mazos.py       # /mazos y /mazo
+│       │   └── tarjetas.py    # /crear y texto libre
+│       ├── services/
+│       │   ├── mazos.py
+│       │   └── tarjetas.py
+│       ├── clients/
+│       │   ├── anki.py        # AnkiConnect
+│       │   └── ia.py          # Modelo de IA
+│       └── storage/
+│           └── db.py          # SQLite
+├── tests/
+├── .env.example
+├── .gitignore
+├── requirements.txt
+└── README.md
+```
 
 ## Comandos
 
@@ -76,12 +116,13 @@ flowchart LR
 | `/mazos` | Muestra la lista numerada de mazos disponibles |
 | `/mazo` | Crea un mazo nuevo |
 | `/crear` o texto libre | Crea una tarjeta o un conjunto de tarjetas |
+| `/cancelar` | Cancela el proceso en curso sin guardar nada |
 
 Al recibir un mensaje, el bot se activa, saluda (`Hola Tlat`) y atiende la opción elegida.
 
 ## Flujo conversacional
 
-El diseño completo está en [`Flujo conversacional - AnkiBot.canvas`](<Flujo conversacional - AnkiBot.canvas>), que se puede abrir con Obsidian.
+El diseño completo está en [`Flujo conversacional - AnkiBot.canvas`](<Flujo conversacional - AnkiBot.canvas>), que se puede abrir con Obsidian. Cada flujo se implementará como una máquina de estados con `ConversationHandler`.
 
 **En cualquier punto del flujo se puede cancelar el proceso.**
 
@@ -118,45 +159,95 @@ flowchart TD
 
 ## Memoria y almacenamiento
 
-Para no depender de servicios adicionales ni generar costos, se usa la base de datos local de n8n. Solo se guarda una parte de la conversación, la necesaria para dar continuidad al flujo.
+Se usa SQLite, una base de datos en un archivo local, sin servicios adicionales ni costos. Solo se guarda una parte de la conversación, la necesaria para dar continuidad al flujo.
 
 Las tarjetas y los mazos viven en Anki, no en la base de datos del bot.
 
-## Despliegue
+## Configuración
 
-n8n se desplegará en [Render](https://render.com). Antes de implementarlo hay que resolver dos puntos:
+Las variables se definirán en un archivo `.env` (en Render, en las variables de entorno del servicio):
 
-1. **Conexión con AnkiConnect.** AnkiConnect es un complemento de Anki de escritorio y por defecto solo escucha en `127.0.0.1:8765`. n8n en Render no puede acceder directamente al Anki de tu computadora. Opciones:
-   - Un túnel seguro hacia tu equipo (Anki debe estar abierto al usar el bot).
-   - Ejecutar Anki con AnkiConnect en un servidor propio.
-2. **Persistencia de los datos.** En Render el sistema de archivos es efímero: sin un disco persistente (de pago), la base de datos local de n8n se pierde al reiniciar o redesplegar, incluidos los flujos y las credenciales. Además, los servicios gratuitos se suspenden por inactividad, así que la primera respuesta puede tardar.
-
-### Variables de entorno previstas
+```env
+TELEGRAM_BOT_TOKEN=tu_token
+ALLOWED_CHAT_IDS=123456789
+ANKICONNECT_URL=http://127.0.0.1:8765
+ANKICONNECT_API_KEY=
+DATABASE_PATH=bot_anki.db
+WEBHOOK_URL=
+```
 
 | Variable | Descripción |
 |---|---|
-| `N8N_ENCRYPTION_KEY` | Clave con la que n8n cifra las credenciales |
-| `WEBHOOK_URL` | URL pública del servicio, usada por el webhook de Telegram |
-| `ANKICONNECT_URL` | Dirección por la que n8n llega a AnkiConnect |
+| `TELEGRAM_BOT_TOKEN` | Token obtenido con [@BotFather](https://t.me/BotFather) |
+| `ALLOWED_CHAT_IDS` | ID de los chats autorizados, separados por comas |
+| `ANKICONNECT_URL` | Dirección de AnkiConnect |
+| `ANKICONNECT_API_KEY` | Clave de AnkiConnect, si se configuró |
+| `DATABASE_PATH` | Ruta del archivo SQLite |
+| `WEBHOOK_URL` | URL pública en Render; vacía en ejecución local |
 
-El token del bot de Telegram (obtenido con [@BotFather](https://t.me/BotFather)) se guardará en las credenciales de n8n.
+Las variables del modelo de IA se agregarán cuando se elija el proveedor.
+
+## Ejecución y despliegue
+
+### Local (primera etapa)
+
+El bot corre en la misma computadora que Anki y consulta a Telegram periódicamente (*polling*), así que no necesita URL pública ni túnel. Solo responde mientras la computadora esté encendida y Anki abierto.
+
+Requisitos: Python 3.11+, Git y Anki con el complemento AnkiConnect.
+
+Cuando exista el código, se ejecutará así (PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install -e .
+python -m bot_anki
+```
+
+### Render (segunda etapa)
+
+El bot recibirá los mensajes mediante *webhook*. Antes de desplegar hay que resolver:
+
+1. **Conexión con AnkiConnect.** Por defecto solo escucha en `127.0.0.1:8765`, así que Render no puede acceder directamente al Anki de tu computadora. Se necesita un túnel seguro o ejecutar Anki en un servidor propio.
+2. **Persistencia.** El sistema de archivos de Render es efímero: sin un disco persistente (de pago), el archivo SQLite se pierde al reiniciar o redesplegar. Los servicios gratuitos además se suspenden por inactividad y la primera respuesta puede tardar.
+
+## Pruebas
+
+Se usará `pytest`, simulando AnkiConnect y el modelo de IA para probar la lógica sin depender de ellos:
+
+```powershell
+pytest
+```
+
+La conexión con Telegram y Anki reales se verificará manualmente.
 
 ## Seguridad
 
-- El bot debe responder solo a los ID de chat autorizados.
+- El bot responde solo a los chats de `ALLOWED_CHAT_IDS`.
 - AnkiConnect no debe quedar expuesto a internet sin protección; configura su `apiKey` y usa un túnel autenticado.
-- No subas tokens ni claves al repositorio, tampoco dentro de los flujos exportados de n8n.
+- El archivo `.env` y la base de datos no se suben al repositorio.
 
 ## Limitaciones
 
 - El orden de los mazos se cambia dentro de Anki; no se puede hacer desde el chat.
 - AnkiConnect permite crear un mazo con su nombre, pero no ofrece una acción directa para asignarle descripción.
 
+## Plan de trabajo
+
+- [ ] Probar la conexión con AnkiConnect
+- [ ] Crear la estructura del proyecto y la configuración
+- [ ] Implementar el bot básico: saludo, `/help` y `/cancelar`
+- [ ] Implementar `/mazos` y `/mazo`
+- [ ] Implementar `/crear` con previsualización
+- [ ] Integrar el modelo de IA
+- [ ] Desplegar en Render
+
 ## Pendientes por definir
 
 - [ ] Modelo o proveedor de IA del agente, y su costo
-- [ ] Cómo se conectará n8n (Render) con AnkiConnect
-- [ ] Cómo se conservarán los datos de n8n en Render
+- [ ] Cómo se conectará Render con AnkiConnect
+- [ ] Cómo se conservarán los datos en Render
 - [ ] Qué parte de la conversación se guarda y por cuánto tiempo
 - [ ] Qué hacer con la descripción del mazo
 - [ ] Licencia del proyecto

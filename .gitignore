@@ -1,0 +1,45 @@
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Base de datos local
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Entornos virtuales
+.venv/
+venv/
+
+# Pruebas y análisis
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Registros
+*.log
+
+# Editores y herramientas
+.vscode/
+.idea/
+.obsidian/
+.claude/settings.local.json
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
